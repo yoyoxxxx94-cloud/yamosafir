@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<script>var APPV=15;(function(){try{if(/[?&]orig=1/.test(location.search))return;var q=indexedDB.open('fl-upd',1);q.onupgradeneeded=function(){q.result.createObjectStore('k')};q.onsuccess=function(){try{var g=q.result.transaction('k').objectStore('k').get('app');g.onsuccess=function(){var r=g.result;if(r&&r.h&&r.v>APPV)location.replace(URL.createObjectURL(new Blob([r.h],{type:'text/html'})))}}catch(e){}}}catch(e){}})()</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>يا مسافر</title>
@@ -113,6 +114,7 @@ body.sim3d #cmpBox:not(.off),body.sim3d #bcmp{display:block!important}body.sim3d
 #mtop button svg{width:44px;height:44px;border-radius:11px;border:3px solid transparent;padding:1.5px;display:block;overflow:hidden}
 #mtop button span{font-size:9px;line-height:12px;font-weight:600;white-space:nowrap}
 #mtop button.pri svg{border-color:#007b8a}#mtop button.pri span{color:#007b8a;font-weight:800}
+#updChip{position:fixed;left:10px;z-index:60;display:none;border:2px solid #c2410c;background:#ffedd5;color:#c2410c;border-radius:14px;padding:3px 12px;font:800 15px inherit;font-family:inherit}
 </style>
 </head>
 <body>
@@ -662,7 +664,7 @@ function onPos(lat,lon,alt,spKmh,hd,t){
     if(waitGo(spKmh,lat,lon)){S.waiting=false;if(!S.trip.act){S.trip.act=Date.now();S.trip.flew=spKmh>=150;saveTrip();}S.follow=true;toast('بدأت الحركة: الطائرة تتبعك الآن');$('bGo').textContent='إيقاف التتبع';$('bGo').disabled=false;}
     else{$('vSp').textContent=spKmh==null?'—':AR(Math.round(spKmh));var A0=S.trip.a;S.pos={lat:A0[2],lon:A0[3],alt:0,sp:0,hd:S.pos?S.pos.hd:0,t:t};draw();return;}
   }
-  var prev=S.pos;
+  var prev=S.pos&&!S.pos.est?S.pos:null;if(S.pos&&S.pos.est)toast('عاد الجي بي اس ✓');
   if((spKmh==null||isNaN(spKmh))&&prev&&t>prev.t){spKmh=hav(prev.lat,prev.lon,lat,lon)/((t-prev.t)/3600000);}
   if((hd==null||isNaN(hd))&&prev&&hav(prev.lat,prev.lon,lat,lon)>.05)hd=bearing(prev.lat,prev.lon,lat,lon);
   S.pos={lat:lat,lon:lon,alt:alt,sp:spKmh,hd:hd==null?(prev?prev.hd:0):hd,t:t};S.posAt=Date.now();
@@ -1432,7 +1434,8 @@ $('bTrip').onclick=function(){var T=S.trip;if(T){var f=function(c){return allAir
    +'<div class="row" style="margin-top:8px"><button id="fmap" style="flex:2">🛰🌤 تحديث الخريطة والطقس</button><button class="pri" id="fs" style="flex:1">💾 حفظ</button></div>'
    +'<div class="hint" id="fm">'+(updTxt()||'اختر المطارين ثم احفظ، وحدّث الخريطة والطقس وأنت متصل بالإنترنت.')+'</div><div class="hint" id="fp"></div><div id="tpb"><div class="sg"><u></u></div><div class="sg"><u></u></div><div class="sg"><u></u></div><div class="sg"><u></u></div></div>'
    +'<div class="row" style="margin-top:8px"><button id="fpts" style="flex:1">📍 نقاط المسار</button><button id="fsv" style="flex:1">الرحلات المحفوظة</button></div>'
-   +'<div class="row" style="margin-top:8px"><button id="tBack" style="flex:1">رجوع</button></div>');
+   +(updOk()?'<div class="row" style="margin-top:8px"><button id="fup" style="flex:1">⬆ تحديث التطبيق</button></div>':'')
+   +'<div class="row" style="margin-top:8px"><button id="tBack" style="flex:1">رجوع</button></div>');if(updOk())$('fup').onclick=updSheet;
   function ensure(){var A=DA,B=DB;if(!A||!B){$('fm').textContent='اختر مطار الإقلاع ومطار الوصول.';return false;}if(A[0]===B[0]){$('fm').textContent='اختر مطارين مختلفين.';return false;}
     var T=S.trip,same=T&&T.a[0]===A[0]&&T.b[0]===B[0];if(same)return true;
     if(S.watch!=null){S.watch=null;S.waiting=false;S.pos=null;}S.trail=[];try{localStorage.removeItem('fl.trail');}catch(e){}
@@ -1478,7 +1481,110 @@ function readyTxt(){if(S.trip){NEARTXT=CTXT=PRTXT='';$('nt').textContent=S.trip.
 readyTxt();
 document.addEventListener('pointerdown',function(){if(SIM.on){var a=simApi();if(a)a.unmute();}},true);
 document.addEventListener('visibilitychange',function(){var a=simApi();if(a){if(document.hidden)a.mute();else if(SIM.on)a.unmute();}});
-setInterval(showTimes,1000);showTimes();gpsIcon();setTimeout(gpsStart,1200);
+setInterval(showTimes,1000);showTimes();gpsIcon();
+/* ===== تحديث التطبيق من GitHub (داخل الـ APK فقط) ===== */
+var UPD={tm:null,rev:0};
+var WU={st:'idle',p:0,rev:0,cur:APPV,busy:false},WH=null,RAW='https://raw.githubusercontent.com/yoyoxxxx94-cloud/yamosafir/main/';
+function updAnd(){return !!(window.Android&&Android.updStatus);}
+function updOk(){return updAnd()||/^(https?|blob):$/.test(location.protocol);}
+function updState(){if(!updAnd())return WU;var o={};try{o=JSON.parse(Android.updStatus());}catch(e){}return o;}
+function updCheck(){if(updAnd()){updCheck();return;}
+  if(WU.busy)return;WU.busy=true;WU.st='checking';
+  fetch(RAW+'v.json?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
+    WU.rev=j.v|0;WU.size=j.size||0;WU.st=WU.rev>APPV?'new':'none';WU.busy=false;}).catch(function(){WU.st='error';WU.busy=false;});}
+function updInstall(){if(updAnd()){updInstall();return;}
+  if(WU.st==='ready'){updApply();return;}
+  if(WU.busy||WU.st!=='new'){updCheck();return;}
+  WU.busy=true;WU.st='downloading';WU.p=0;
+  fetch(RAW+'index.html?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;var rd=r.body&&r.body.getReader();if(!rd)return r.text();
+    var ch=[],got=0,dec=new TextDecoder();return(function pump(){return rd.read().then(function(x){if(x.done)return ch.join('')+dec.decode();
+      got+=x.value.length;ch.push(dec.decode(x.value,{stream:true}));if(WU.size)WU.p=Math.min(99,Math.round(got*100/WU.size));return pump();});})();})
+  .then(function(h){var m=h.match(/var APPV=(\d+);/);if(!m||(+m[1])<=APPV||h.length<500000)throw 0;
+    return idbPut({v:+m[1],h:h});}).then(function(){WU.st='ready';WU.p=100;WU.busy=false;}).catch(function(){WU.st='error';WU.busy=false;});}
+function idbOpen(){return new Promise(function(ok,no){var q=indexedDB.open('fl-upd',1);q.onupgradeneeded=function(){q.result.createObjectStore('k');};q.onsuccess=function(){ok(q.result);};q.onerror=no;});}
+function idbPut(v){return idbOpen().then(function(d){return new Promise(function(ok,no){var t=d.transaction('k','readwrite');t.objectStore('k').put(v,'app');t.oncomplete=ok;t.onerror=no;});});}
+function updApply(){idbOpen().then(function(d){var g=d.transaction('k').objectStore('k').get('app');g.onsuccess=function(){var r=g.result;if(!r||!r.h)return;
+  location.replace(URL.createObjectURL(new Blob([r.h],{type:'text/html'})));};});}
+function updChip(on,rev){var c=document.getElementById('updChip');
+  if(!on){if(c)c.style.display='none';var b=$('bTrip');if(b)b.classList.remove('upd');return;}
+  if(!c){c=document.createElement('button');c.id='updChip';c.onclick=function(){updSheet();};document.body.appendChild(c);}
+  c.textContent='تحديث '+AR(rev);c.style.top=(($('top')&&$('top').offsetHeight)||90)+8+'px';c.style.display='block';}
+function updSheet(){
+  if(!updOk())return;
+  sheet('<div id="uT" style="font-size:21px;font-weight:800;margin:2px 0 4px"></div><div class="hint" id="uC"></div>'
+   +'<div style="display:flex;justify-content:center;margin:14px 0 10px"><svg width="170" height="170" viewBox="0 0 170 170"><circle cx="85" cy="85" r="70" fill="none" stroke="#d6ebe8" stroke-width="11"/>'
+   +'<circle id="uR" cx="85" cy="85" r="70" fill="none" stroke="#f97316" stroke-width="11" stroke-linecap="round" stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(-90 85 85)"/>'
+   +'<text id="uP" x="85" y="94" text-anchor="middle" font-size="27" font-weight="800" fill="currentColor" style="direction:ltr;unicode-bidi:bidi-override"></text></svg></div>'
+   +'<div class="hint" id="uM" style="text-align:center;min-height:20px"></div>'
+   +'<div class="row" style="margin-top:8px"><button id="uL" style="flex:1">لاحقًا</button><button class="pri" id="uB" style="flex:2">تحديث الآن</button></div>');
+  var mode='check',kick=0;
+  function ring(p){$('uR').style.strokeDashoffset=(439.8*(1-p/100)).toFixed(1);$('uP').textContent=p>0?AR(Math.round(p))+'%':'';}
+  function paint(){
+    if(!$('uB'))return;clearTimeout(UPD.tm);var o=updState(),b=$('uB');
+    $('uC').textContent='نسختك الحالية: '+AR(o.cur||'');
+    if(o.st==='checking'){$('uT').textContent='جارٍ الفحص…';b.disabled=true;b.textContent='…';UPD.tm=setTimeout(paint,500);}
+    else if(o.st==='new'){UPD.rev=o.rev;$('uT').textContent='النسخة '+AR(o.rev)+' متاحة';ring(0);b.disabled=false;b.textContent='تحديث الآن';mode='install';$('uM').textContent='';updChip(true,o.rev);if(Date.now()-kick<2500)UPD.tm=setTimeout(paint,250);}
+    else if(o.st==='downloading'){$('uT').textContent='النسخة '+AR(o.rev)+' متاحة';ring(o.p);b.disabled=true;b.textContent='جارٍ التنزيل…';UPD.tm=setTimeout(paint,350);}
+    else if(o.st==='ready'){$('uT').textContent='تم التنزيل';ring(100);b.disabled=false;b.textContent=updAnd()?'تثبيت':'إعادة التشغيل';mode='install';$('uM').textContent=updAnd()?'اضغط «تثبيت» في الشاشة التي ظهرت':'اضغط «إعادة التشغيل» لتعمل النسخة الجديدة';}
+    else if(o.st==='perm'){$('uT').textContent='النسخة '+AR(o.rev)+' متاحة';b.disabled=false;b.textContent='تحديث الآن';mode='install';$('uM').textContent='اسمح للتطبيق بالتثبيت من الإعدادات، ثم ارجع واضغط «تحديث الآن»';}
+    else if(o.st==='none'){$('uT').textContent='أنت على آخر نسخة ✓';ring(0);b.disabled=false;b.textContent='تحقق مرة أخرى';mode='check';updChip(false);}
+    else if(o.st==='error'){$('uT').textContent='تعذر التحديث';b.disabled=false;b.textContent='إعادة المحاولة';mode='check';$('uM').textContent='تأكد من الإنترنت وحاول مرة أخرى';}
+    else{$('uT').textContent='تحديث التطبيق';b.disabled=false;b.textContent='تحقق من تحديث';mode='check';}
+  }
+  $('uL').onclick=function(){clearTimeout(UPD.tm);$('sheet').classList.remove('on');draw();};
+  $('uB').onclick=function(){kick=Date.now();if(mode==='install')updInstall();else updCheck();setTimeout(paint,250);};
+  var o=updState();if(o.st==='idle'||o.st==='error'||o.st==='none'){updCheck();}
+  paint();
+}
+/* فحص صامت بعد الفتح */
+setTimeout(function(){if(!updOk()||!navigator.onLine)return;updCheck();
+  var n=0,iv=setInterval(function(){var o=updState();if(o.st==='new'){clearInterval(iv);updChip(true,o.rev);}else if(o.st!=='checking'||++n>20)clearInterval(iv);},700);},9000);
+
+/* عدّاد أجهزة صامت */
+(function(){var U='https://app-counter.yoyoxxxx94.workers.dev/ping',A='ya-musafir';
+function ok(){return location.protocol==='https:'&&(location.origin==='https://appassets.androidplatform.net'||location.origin==='https://yoyoxxxx94-cloud.github.io');}
+function ping(){try{if(!ok()||!navigator.onLine)return;
+  var d=new Date(Date.now()+10800000).toISOString().slice(0,10);if(localStorage.getItem('fl.pingD')===d)return;
+  var id=localStorage.getItem('fl.did');if(!/^[0-9a-f-]{36}$/.test(id||'')){id=crypto.randomUUID();localStorage.setItem('fl.did',id);}
+  fetch(U,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({app:A,id:id}),keepalive:true}).then(function(r){if(r.ok||r.status===204)localStorage.setItem('fl.pingD',d);}).catch(function(){});}catch(e){}}
+setTimeout(ping,4000);window.addEventListener('online',function(){setTimeout(ping,2000);});})();
+
+/* ===== v12: عند انقطاع الجي بي اس تكمل الطائرة بآخر سرعة وارتفاع حقيقيين ===== */
+var DR=null;
+function drTick(){
+  var T=S.trip,p=S.pos,now=Date.now();
+  if(!T||!realOn()||!p||!T.flew||T.arrived||S.sim||S.simMode||!S.route.length){DR=null;return;}
+  if(GPS.last>0&&now-GPS.last<8000){DR=null;return;}
+  if(!DR){if(p.est)DR={t:now,climb:false};else{if(!((p.sp||0)>=150))return;DR={t:S.posAt||now,climb:p.alt!=null&&p.alt<3000};toast('انقطع الجي بي اس: الطائرة تكمل بالتقدير');}}
+  var sec=Math.min(6*3600,(now-DR.t)/1000);if(sec<=0)return;DR.t=now;
+  var B=T.b,E=YM_ELEV[B[0]]||0,lat=p.lat,lon=p.lon,alt=p.alt,sp=p.sp||0,hd=p.hd||0,rem=hav(lat,lon,B[2],B[3]),n=0;
+  while(sec>0&&n++<2000){
+    var dt=Math.min(sec,20);sec-=dt;
+    if(rem<.5){sp=0;alt=E;break;}
+    var pr=progressKm(lat,lon),total=S.totalKm;
+    sp=Math.min(sp,Math.max(250,ymSpeed(Math.max(0,total-rem),total)));
+    var step=Math.min(rem,sp*dt/3600),want=pr.km+Math.max(20,step),tg=[B[2],B[3]];
+    for(var i=0;i<S.route.length;i++)if(S.alongKm[i]>=want){tg=S.route[i];break;}
+    if(rem<25)tg=[B[2],B[3]];
+    hd=bearing(lat,lon,tg[0],tg[1]);
+    lat+=step*Math.cos(hd*D2R)/111.19;lon+=step*Math.sin(hd*D2R)/(111.19*Math.cos(lat*D2R));
+    rem=hav(lat,lon,B[2],B[3]);
+    var prof=ymAlt(Math.max(0,total-rem),total);if(alt==null)alt=prof;
+    if(DR.climb&&rem>100&&alt<prof)alt=Math.min(prof,alt+10*dt);
+    alt=Math.min(alt,E+Math.max(0,rem-2)*52);
+  }
+  S.pos={lat:lat,lon:lon,alt:alt,sp:sp,hd:hd,t:now,est:true};S.posAt=now;S.bank=0;
+  S.nowKm=progressKm(lat,lon).km;
+  $('vSp').textContent='≈'+AR(Math.round(sp));$('vArr').textContent='';
+  $('vAl').textContent='≈'+AR(Math.round(alt));$('vFt').textContent='('+AR(Math.round(alt*3.281))+' قدم)';
+  $('vHd').textContent=AR(Math.round(hd));$('vRem').textContent=AR(Math.round(rem));
+  $('pb').style.width=Math.max(0,Math.min(100,(1-rem/Math.max(1,S.totalKm))*100))+'%';
+  NEARTXT='<b style="color:#ffb020">انقطع الجي بي اس: الموقع تقديري</b>';setNear();showTimes();
+  if(S.follow){S.view.lat=lat;S.view.lon=lon;}
+  draw();
+}
+setInterval(drTick,1000);
+setTimeout(gpsStart,1200);
 try{$('pchip').onclick=function(){if(FP.busy)return;toast('جارٍ الجلب…');fetchPlaces(true,function(st,n){_cm.k='';draw();toast(st==='ok'?('تم جلب '+AR(n)+' مكانًا'):(st==='partial'?'اكتمل جزء فقط، اضغط مرة أخرى':'تعذّر الجلب، تحقق من الإنترنت'));});};}catch(e){}
 </script>
 <script type="text/plain" id="simsrc"><!DOCTYPE html>
@@ -2113,7 +2219,7 @@ function hash(x,y){let h=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;h=Mat
 function noise(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
   const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
 function fbm(x,y){let s=0,a=1,f=1,n=0;for(let i=0;i<4;i++){s+=a*noise(x*f,y*f);n+=a;a*=.5;f*=2;}return s/n;}
-function fallbackH(x,z){return 400+900*Math.pow(fbm(x/16000+3.1,z/16000+7.7),1.8)+50*fbm(x/3000,z/3000);}
+function fallbackH(x,z){const a=AIRPORTS[0],b=AIRPORTS[1],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return a.elev+(b.elev-a.elev)*t;}
 function applyAirports(x,z,h){
   for(const ap of AIRPORTS){const dx=x-ap.x;if(dx>7000||dx<-7000)continue;const dz=z-ap.z;if(dz>7000||dz<-7000)continue;
     const w=sstep(2400,6500,Math.hypot(dx,dz));if(w<1)h=ap.elev+(h-ap.elev)*w;}
@@ -2183,7 +2289,9 @@ function loadTile(t){
   else cachedSrc(hI,'te:'+t.z+'/'+t.x+'/'+t.y,'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+t.z+'/'+t.x+'/'+t.y+'.png');
   cachedSrc(iI,'ti:'+t.z+'/'+t.x+'/'+t.y,'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+t.z+'/'+t.y+'/'+t.x);
 }
-function hAt(t,u,v){if(t.h)return sampleH(t.h,u,v);if(t.hanc&&t.hanc.h)return sampleH(t.hanc.h,t.hu0+u*t.hsc,t.hv0+v*t.hsc);return null;}
+function hAt(t,u,v){if(t.h)return sampleH(t.h,u,v);
+  for(let z=t.z-1;z>=ROOTZ;z--){const d=t.z-z,a=tiles.get(z+'/'+(t.x>>d)+'/'+(t.y>>d));if(a&&a.h){const sc=1/(1<<d);return sampleH(a.h,(t.x&((1<<d)-1))*sc+u*sc,(t.y&((1<<d)-1))*sc+v*sc);}}
+  if(t.hanc&&t.hanc.h)return sampleH(t.hanc.h,t.hu0+u*t.hsc,t.hv0+v*t.hsc);return null;}
 function buildMesh(t,img){
   const G=40,N1=G+1,vc=N1*N1,total=vc+4*N1;
   let ux0=0,vr0=0,usc=1,tex=null;
@@ -3729,6 +3837,7 @@ function frame(now){
     }else{
       const cp=Math.cos(camEl),sp=Math.sin(camEl),a=camPsi+camAz;
       const cD=camD*1;camera.position.set(S.x-Math.sin(a)*cp*cD,S.y+sp*cD+6,S.z+Math.cos(a)*cp*cD);
+      {const g=terrainH(camera.position.x,camera.position.z)+12;if(camera.position.y<g)camera.position.y=g;}
       camera.lookAt(S.x,S.y+4,S.z);
       const W=innerWidth,H=innerHeight;camera.setViewOffset(W,H,0,-H*.09,W,H);
     }
@@ -3789,10 +3898,20 @@ function ySetup(P){
   const T=P.trip,br=Math.atan2((T.b[3]-T.a[3])*Math.cos(T.a[2]*D2R),T.b[2]-T.a[2]);
   startFlight(yAp(T.a,br),yAp(T.b,br));
   yLine(P);ribHide=true;applyRibStyle();beam.visible=false;yWxKey='';
-  yKm=0;yMode='';yNormal();
+  yKm=0;yMode='';yBias=0;yG=true;yHigh=false;yNormal();
 }
 function yRebase(lat,lon){LAT0=lat;LON0=lon;COS0=Math.cos(lat*D2R);clearTiles();projectAirports();buildAirports();nearT=9;}
 const yEase=(c,t,dt,k)=>c+(t-c)*Math.min(1,dt*k);
+/* العجلات: تُطوى بعد الإقلاع، وتنزل قبل الهبوط على ارتفاع 100 م من أرض المطار */
+let yBias=0,yG=true,yHigh=false;
+function yGearGps(kmh,agl,dA,dB){
+  if(kmh<120){yG=true;yHigh=false;}
+  else if(Math.min(dA,dB)>30000){yG=false;yHigh=true;}
+  else{if(agl>200)yHigh=true;
+    if(yHigh||dB<dA&&!yG){if(agl<=100)yG=true;else if(agl>150)yG=false;}
+    else if(agl>15)yG=false;else if(agl<5)yG=true;}
+  return yG;
+}
 function ymDrive(dt){
   const P=YP.S,T=P&&P.trip;if(!T||!P.route||P.route.length<2)return;
   const key=[T.a[0],T.a[2],T.a[3],T.b[0],T.b[2],T.b[3]].join();
@@ -3814,10 +3933,14 @@ function ymDrive(dt){
     psi=jump?hd:S.psi+wrap(hd-S.psi)*Math.min(1,dt*1.5);
     v=sp;
     const km=P.nowKm||0,ter=terrainH(x,z),nearA=Math.min(Math.hypot(x-AIRPORTS[0].x,z-AIRPORTS[0].z),Math.hypot(x-AIRPORTS[1].x,z-AIRPORTS[1].z));
-    const alt=g.alt!=null&&!isNaN(g.alt)?g.alt:YP.ymAlt(km,tot);
-    const ground=sp*3.6<250&&(nearA<6000||sp<20)&&alt-ter<150;
+    const dA=Math.hypot(x-AIRPORTS[0].x,z-AIRPORTS[0].z),dB=Math.hypot(x-AIRPORTS[1].x,z-AIRPORTS[1].z),fe=AIRPORTS[dA<=dB?0:1].elev;
+    const raw=g.alt!=null&&!isNaN(g.alt)?g.alt:YP.ymAlt(km,tot);
+    if(!g.est&&g.alt!=null&&sp*3.6<60&&nearA<6000&&Math.abs(g.alt-fe)<120)yBias=g.alt-fe; // فرق قراءة الجي بي اس عن أرض المطار
+    const alt=raw-(g.est?0:yBias),agl=alt-fe;
+    yGearGps(sp*3.6,agl,dA,dB);
+    const ground=(nearA<6000||sp<20)&&sp*3.6<300&&(sp*3.6<120||agl<12);
     const ty=ground?ter+GEAR_H:Math.max(alt,ter+30)+GEAR_H;
-    y=jump?ty:yEase(S.y,ty,dt,ground?4:.8);
+    y=jump?ty:yEase(S.y,ty,dt,ground?4:.8);if(!ground)y=Math.max(y,ter+GEAR_H+20);
     air=!ground;h=Math.max(0,y-GEAR_H-ter);far=nearA/1000;
     gam=air?clamp(Math.atan2((ty-y)*.8,Math.max(sp,60)),-.12,.14):0;
     roll=air?(P.bank||0)*D2R:0;
@@ -3841,8 +3964,8 @@ function ymDrive(dt){
   S.x=x;S.z=z;S.y=y;S.psi=psi;S.v=v;S.onGround=!air;S.time+=dt;
   S.gamma=yEase(S.gamma||0,gam,dt,2);S.pitch=fresh?pitch:yEase(S.pitch||0,pitch,dt,1.5);S.roll=fresh?0:yEase(S.roll||0,roll,dt,1.5);S.yaw=0;S.rud=0;
   {const rr=!fresh&&dt>0?(S.roll-yPr)/D2R/dt:0;yPr=S.roll;yRr=yEase(yRr,rr,dt,3);S.bank=Math.abs(yRr)<.4?0:6*clamp(yRr/8,-1,1);}
-  S.gear=!air||h<350;S.flaps=!air?(v>3?1:0):(far<7&&arriving?3:far<12&&arriving?2:(h<500||far<6)?1:0);
-  const gt=S.gear?1:0;S.gearPos+=clamp(gt-S.gearPos,-dt/5,dt/5);S.gearMoving=Math.abs(gt-S.gearPos)>1e-3;
+  S.gear=mode==='gps'?yG:(!air||h<(arriving?600:15));S.flaps=!air?(v>3?1:0):(far<7&&arriving?3:far<12&&arriving?2:(h<500||far<6)?1:0);
+  const gt=S.gear?1:0;S.gearPos+=clamp(gt-S.gearPos,-dt/(mode==='virt'?1.5:5),dt/(mode==='virt'?1.5:5));S.gearMoving=Math.abs(gt-S.gearPos)>1e-3;
   S.flapPos+=clamp(S.flaps-S.flapPos,-dt*.4,dt*.4);S.flapMoving=Math.abs(S.flaps-S.flapPos)>1e-3;
   S.throttle=v<1?0:(!air&&arriving)?.1:(!air||(!arriving&&h<2500))?1:arriving&&far<60?.35:.65;S.n1=yEase(S.n1||0,Math.max(S.throttle,.12),dt,.8);
   yWeather(dt);
@@ -3864,7 +3987,7 @@ function yNormal(){view='chase';camAz=0;camEl=.38;camD=72;lookY=0;lookP=0;}
  c.addEventListener('pointerup',e=>{if(t&&performance.now()-t.t<400&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<12)yNormal();t=null;});}
 window.YMAPI={
   cam:()=>({az:camAz,el:camEl,d:camD}),
-  ail:()=>S.bank,
+  ail:()=>S.bank,gear:()=>[S.gear,Math.round(yBias)],
   zoom:f=>{camD=clamp(camD*f,30,600);},
   reset:()=>yNormal(),
   dayNight:()=>{$('dnBtn').onclick();return dnMode;},
